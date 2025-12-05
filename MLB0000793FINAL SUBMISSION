@@ -1,0 +1,249 @@
+/******************************************************************************
+
+Welcome to GDB Online.
+  GDB online is an online compiler and debugger tool for C, C++, Python, PHP, Ruby, 
+  C#, OCaml, VB, Perl, Swift, Prolog, Javascript, Pascal, COBOL, HTML, CSS, JS
+  Code, Compile, Run and Debug online from anywhere in world.
+
+*******************************************************************************/
+#include <string>
+#include <unordered_map>
+#include <vector>
+#include <fstream>
+#include <sstream>
+using namespace std;
+
+// ------------------------ TRANSACTION CLASS ------------------------
+class Transaction {
+public:
+    string type;
+    string category;
+    string date;
+    int amount;
+
+    Transaction(string t = "", string c = "", string d = "", int a = 0)
+        : type(t), category(c), date(d), amount(a) {}
+
+    void display() const {
+        cout << "\n  Type: " << type << endl;
+        cout << "  Category: " << category << endl;
+        cout << "  Date: " << date << endl;
+        cout << "  Amount: " << amount << endl;
+    }
+};
+
+// ------------------------ GLOBAL VARIABLES ------------------------
+vector<Transaction> transactions;
+unordered_map<string, vector<int>> categoryIndex; // store indices of transactions
+vector<int> recentTransactions;                   // store indices for recent transactions
+
+// ------------------------ FILE HANDLING ------------------------
+void saveToFile() {
+    ofstream fout("transactions.txt");
+    if (!fout) throw runtime_error("Unable to open file for saving.");
+
+    for (const auto& t : transactions) {
+        fout << t.type << "," << t.category << "," << t.date << "," << t.amount << endl;
+    }
+
+    fout.close();
+}
+
+void loadFromFile() {
+    ifstream fin("transactions.txt");
+    if (!fin) return; // File missing → start empty
+
+    transactions.clear();
+    categoryIndex.clear();
+    recentTransactions.clear();
+
+    string line;
+    while (getline(fin, line)) {
+        stringstream ss(line);
+        string type, category, date, amountStr;
+        getline(ss, type, ',');
+        getline(ss, category, ',');
+        getline(ss, date, ',');
+        getline(ss, amountStr, ',');
+
+        int amount = stoi(amountStr);
+        transactions.emplace_back(type, category, date, amount);
+
+        int idx = transactions.size() - 1;
+        categoryIndex[category].push_back(idx);
+        recentTransactions.push_back(idx);
+    }
+
+    fin.close();
+}
+
+// ------------------------ VALIDATION FUNCTIONS ------------------------
+string validateType() {
+    string t;
+    while (true) {
+        cout << "Enter Type (Income/Expense): ";
+        cin >> t;
+        if (t == "Income" || t == "Expense") break;
+        cout << "Invalid type! Please enter Income or Expense.\n";
+    }
+    return t;
+}
+
+string selectCategory() {
+    int catChoice;
+    string category;
+    while (true) {
+        cout << "Select Category:\n";
+        cout << "1. Grocery\n2. Medical\n3. Educational\n4. Pay\n5. Interest\n";
+        cout << "Enter your choice: ";
+        cin >> catChoice;
+
+        switch (catChoice) {
+            case 1: category = "Grocery"; break;
+            case 2: category = "Medical"; break;
+            case 3: category = "Educational"; break;
+            case 4: category = "Pay"; break;
+            case 5: category = "Interest"; break;
+            default: cout << "Invalid choice! Try again.\n"; continue;
+        }
+        break;
+    }
+    return category;
+}
+
+int validateAmount() {
+    int amount;
+    while (true) {
+        cout << "Enter Amount (positive number): ";
+        cin >> amount;
+        if (amount > 0) break;
+        cout << "Invalid amount! Must be positive.\n";
+    }
+    return amount;
+}
+
+Transaction getTransactionFromUser() {
+    string type = validateType();
+    string category = selectCategory();
+    string date;
+    cout << "Enter Date: ";
+    cin.ignore();
+    getline(cin, date);
+    int amount = validateAmount();
+    return Transaction(type, category, date, amount);
+}
+
+// ------------------------ TRANSACTION OPERATIONS ------------------------
+void addTransaction(const Transaction& t) {
+    transactions.push_back(t);
+    int idx = transactions.size() - 1;
+    categoryIndex[t.category].push_back(idx);
+    recentTransactions.push_back(idx);
+}
+
+void displayAllTransactions() {
+    if (transactions.empty()) {
+        cout << "\nNo transactions to display.\n";
+        return;
+    }
+
+    for (size_t i = 0; i < transactions.size(); ++i) {
+        cout << "\nTransaction " << i + 1 << ":";
+        transactions[i].display();
+    }
+}
+
+void searchByCategory(const string& cat) {
+    if (categoryIndex.find(cat) == categoryIndex.end() || categoryIndex[cat].empty()) {
+        cout << "\nNo transactions found in category: " << cat << "\n";
+        return;
+    }
+
+    cout << "\nTransactions in category '" << cat << "':\n";
+    int count = 1;
+    for (int idx : categoryIndex[cat]) {
+        cout << "\nTransaction " << count++ << ":";
+        transactions[idx].display();
+    }
+}
+
+void displayRecentTransactions(int n) {
+    if (recentTransactions.empty()) {
+        cout << "\nNo recent transactions.\n";
+        return;
+    }
+
+    cout << "\nLast " << n << " transactions:\n";
+    int count = 0;
+    for (auto it = recentTransactions.rbegin(); it != recentTransactions.rend() && count < n; ++it, ++count) {
+        cout << "\nTransaction " << count + 1 << ":";
+        transactions[*it].display();
+    }
+}
+
+// ------------------------ MAIN ------------------------
+int main() {
+    try {
+        loadFromFile();
+        cout << "Transactions loaded successfully.\n";
+    } catch (const runtime_error& e) {
+        cout << "\nError loading file: " << e.what() << endl;
+    }
+
+    int choice;
+    do {
+        try {
+            cout << "\n----- Transaction Menu -----\n";
+            cout << "1. Add Transaction\n";
+            cout << "2. Display All Transactions\n";
+            cout << "3. Search Transaction by Category\n";
+            cout << "4. Display Recent Transactions\n";
+            cout << "5. Load Transactions from File\n";
+            cout << "6. Exit\n";
+            cout << "Enter choice: ";
+            cin >> choice;
+
+            switch (choice) {
+                case 1: {
+                    Transaction t = getTransactionFromUser();
+                    addTransaction(t);
+                    cout << "\nTransaction Added Successfully!\n";
+                    break;
+                }
+                case 2:
+                    displayAllTransactions();
+                    break;
+                case 3: {
+                    cin.ignore();
+                    string cat;
+                    cout << "Enter category to search: ";
+                    getline(cin, cat);
+                    searchByCategory(cat);
+                    break;
+                }
+                case 4: {
+                    int n;
+                    cout << "Enter number of recent transactions to display: ";
+                    cin >> n;
+                    displayRecentTransactions(n);
+                    break;
+                }
+                case 5:
+                    loadFromFile();
+                    cout << "Transactions loaded successfully from file!\n";
+                    break;
+                case 6:
+                    saveToFile();
+                    cout << "\nTransactions saved. Exiting program...\n";
+                    break;
+                default:
+                    cout << "Invalid choice! Try again.\n";
+            }
+
+        } catch (const runtime_error& e) {
+            cout << "\nError: " << e.what() << "\nProgram continues.\n";
+        }
+    } while (choice != 6);
+
+    return 0;
+}
